@@ -5,18 +5,14 @@ import AddressMapping from "../models/AddressMapping.js";
 import { Op, Sequelize, col } from "sequelize";
 import { sequelize } from "../config/database.js";
 import fs from "fs";
-import {
-  LicenseManager,
-  CaptureVisionRouter,
-  EnumPresetTemplate,
-} from "dynamsoft-capture-vision-for-node";
+import { initQrLicense, readCccdQr } from "../utils/cccdQrReader.js";
 import dotenv from "dotenv";
 import { TextDecoder } from "util";
 import path from "path";
 
 dotenv.config();
 // TODO: Uncomment and add valid license key to .env file
-LicenseManager.initLicense(process.env.LICENSE_DYNAMSOFT);
+initQrLicense(process.env.LICENSE_DYNAMSOFT);
 
 // Function to get place of birth from ma_tinh.json
 const getPlaceOfBirth = (cardId) => {
@@ -67,11 +63,7 @@ export const scanCCCDAndaddCustomer = async (req, res) => {
     for (const file of files) {
       filePathMap.set(file.originalname, file.path); // Store the mapping
       const fileBuffer = await fs.promises.readFile(file.path);
-      let result = await CaptureVisionRouter.captureAsync(
-        fileBuffer,
-        EnumPresetTemplate.PT_READ_BARCODES_READ_RATE_FIRST
-      );
-      maps.set(file.originalname, result.barcodeResultItems[0]?.text || "-1");
+      maps.set(file.originalname, (await readCccdQr(fileBuffer)) || "-1");
     }
 
     let count = 0;
